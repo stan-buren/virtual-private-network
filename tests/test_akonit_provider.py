@@ -123,3 +123,55 @@ class TestSanitizeConfigDefaults:
         result = provider.sanitize_config(raw)
         for ob in result["outbounds"]:
             assert "default" not in ob, f"outbound {ob['tag']} should not have 'default'"
+
+class TestSanitizeKaringCompat:
+    """Fields Karing ships that stock sing-box rejects."""
+
+    def _provider(self, tmp_path) -> AkonitProvider:
+        return AkonitProvider(_fake_profile(tmp_path))
+
+    def test_removes_tls_fragment(self, tmp_path) -> None:
+        provider = self._provider(tmp_path)
+        raw = {
+            "outbounds": [
+                {"type": "vless", "tag": "a", "tls_fragment": True},
+                {"type": "direct", "tag": "direct"},
+            ],
+            "route": {"final": "a"},
+        }
+        result = provider.sanitize_config(raw)
+        assert "tls_fragment" not in result["outbounds"][0]
+
+    def test_drops_xhttp_outbound(self, tmp_path) -> None:
+        provider = self._provider(tmp_path)
+        raw = {
+            "outbounds": [
+                {"type": "vless", "tag": "bad", "transport": {"type": "xhttp"}},
+                {"type": "vless", "tag": "good"},
+                {"type": "urltest", "tag": "urltest_out", "outbounds": ["bad", "good"]},
+            ],
+            "route": {"final": "bad", "rules": [{"outbound": "bad"}]},
+        }
+        result = provider.sanitize_config(raw)
+        tags = [o["tag"] for o in result["outbounds"]]
+        assert "bad" not in tags
+        assert result["route"]["final"] == "urltest_out"
+        assert result["route"]["rules"][0]["outbound"] == "urltest_out"
+        urltest = next(o for o in result["outbounds"] if o["tag"] == "urltest_out")
+        assert urltest["outbounds"] == ["good"]
+
+    def test_dedupes_emoji_only_tags(self, tmp_path) -> None:
+        provider = self._provider(tmp_path)
+        raw = {
+            "outbounds": [
+                {"type": "vless", "tag": "🇩🇪 Тест - Германия"},
+                {"type": "vless", "tag": "Тест - Германия"},
+                {"type": "direct", "tag": "direct"},
+            ],
+            "route": {"final": "direct"},
+        }
+        result = provider.sanitize_config(raw)
+        tags = [o["tag"] for o in result["outbounds"]]
+        assert tags[0] == "Тест - Германия"
+        assert tags[1] == "Тест - Германия (2)"
+        assert len(set(tags)) == len(tags)

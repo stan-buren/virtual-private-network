@@ -12,6 +12,9 @@ from vpn.core.ports import ServerInfo, VpnProviderPort
 
 logger = logging.getLogger("vpn")
 
+# Transports Karing emits but stock sing-box has no implementation for.
+_UNSUPPORTED_TRANSPORTS = frozenset({"xhttp"})
+
 _EMOJI_RE = re.compile(
     "[\U0001F1E0-\U0001F1FF"
     "\U0001F300-\U0001F5FF"
@@ -167,29 +170,83 @@ class AkonitProvider:
                 del route[field]
                 logger.info("Sanitized: removed route.%s", field)
 
-        # Normalize all outbound tags (strip emoji suffixes from Akonit)
+        # Drop outbounds the pinned sing-box build cannot decode. Karing ships
+        # transports and TLS options that stock sing-box rejects outright
+        # (verified 2026-11-20: "unknown transport type: xhttp" and
+        # "outbounds[N].tls_fragment: json: unknown field").
+        dropped_tags: set[str] = set()
+        kept_outbounds: list[dict[str, Any]] = []
+        for outbound in raw.get("outbounds", []):
+            transport = outbound.get("transport") or {}
+            transport_type = transport.get("type")
+            if transport_type in _UNSUPPORTED_TRANSPORTS:
+                dropped_tags.add(outbound.get("tag"))
+                logger.warning(
+                    "Sanitized: dropped outbound %r (unsupported transport %r)",
+                    outbound.get("tag"),
+                    transport_type,
+                )
+                continue
+            if "tls_fragment" in outbound:
+                del outbound["tls_fragment"]
+                logger.info(
+                    "Sanitized: removed tls_fragment from %r", outbound.get("tag")
+                )
+            kept_outbounds.append(outbound)
+        raw["outbounds"] = kept_outbounds
+
+        # Normalize outbound tags and keep them unique. Karing can ship two
+        # nodes whose tags differ only by emoji, which normalization collapses
+        # into a duplicate tag sing-box refuses to load (2026-11-20:
+        # "duplicate outbound/endpoint tag: Мару - Эстония").
+        tag_map: dict[str, str] = {}
+        used_tags: set[str] = set()
         for outbound in raw.get("outbounds", []):
             tag = outbound.get("tag", "")
-            normalized = self._normalize_tag(tag)
-            if normalized != tag:
-                outbound["tag"] = normalized
-                logger.info("Sanitized: normalized tag %r -> %r", tag, normalized)
+            if not tag:
+                continue
+            base = self._normalize_tag(tag)
+            candidate, n = base, 2
+            while candidate in used_tags:
+                candidate = "%s (%d)" % (base, n)
+                n += 1
+            used_tags.add(candidate)
+            tag_map[tag] = candidate
+            if candidate != tag:
+                logger.info("Sanitized: tag %r -> %r", tag, candidate)
+            outbound["tag"] = candidate
 
-        # Normalize route.final to match normalized outbound tags
-        if "route" in raw and raw["route"].get("final"):
-            raw["route"]["final"] = self._normalize_tag(raw["route"]["final"])
+        route = raw.get("route", {})
+        if route.get("final"):
+            final = route["final"]
+            if final in tag_map:
+                route["final"] = tag_map[final]
+            elif final in dropped_tags:
+                route["final"] = "urltest_out"
+            else:
+                route["final"] = self._normalize_tag(final)
 
-        # Normalize outbound references in route rules
-        for rule in raw.get("route", {}).get("rules", []):
+        # Normalize outbound references in route rules; references to dropped
+        # outbounds fall back to urltest_out.
+        for rule in route.get("rules", []):
             ob = rule.get("outbound", "")
-            if ob and ob != "urltest_out":
+            if not ob:
+                continue
+            if ob in tag_map:
+                rule["outbound"] = tag_map[ob]
+            elif ob in dropped_tags:
+                rule["outbound"] = "urltest_out"
+            else:
                 rule["outbound"] = self._normalize_tag(ob)
 
-        # Normalize outbound tags inside urltest/selector outbounds lists
+        # Normalize outbound tags inside urltest/selector outbounds lists and
+        # drop references to outbounds removed above.
         for outbound in raw.get("outbounds", []):
             if outbound.get("type") in ("urltest", "selector"):
                 outbound["outbounds"] = [
-                    self._normalize_tag(t) for t in outbound.get("outbounds", [])
+                    tag_map[t]
+                    for t in outbound.get("outbounds", [])
+                    if t in tag_map and t not in dropped_tags
                 ]
 
         # Remove unsupported 'default' from urltest/selector outbounds
