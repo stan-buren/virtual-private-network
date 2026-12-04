@@ -26,6 +26,7 @@ class RuntimeContext:
         active_server: Name of the currently active VPN server.
         last_error: Error message from the most recent failure.
         target_server: Pending server name for CLI-triggered switch.
+        health_enabled: Run health checks and auto-recovery (False = manual mode).
     """
 
     gateway: str | None = None
@@ -39,3 +40,4 @@ class RuntimeContext:
     last_error: str | None = None
     route_ips: dict[str, list[str]] = field(default_factory=dict)
     target_server: str | None = None
+    health_enabled: bool = True

@@ -1,4 +1,6 @@
 health:
+  # Manual mode: no periodic probes, no auto-recovery. Set true to restore.
+  enabled: false
   check_interval_min: 15
   check_interval_max: 30
   fail_threshold: 2

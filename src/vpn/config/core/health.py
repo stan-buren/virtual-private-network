@@ -18,6 +18,7 @@ class HealthConfig:
         curl_timeout: Timeout in seconds for curl health check requests.
         targets: HTTPS URLs to probe for connectivity verification.
         user_agents: User-Agent strings rotated randomly for stealth.
+        enabled: Run periodic probes and auto-recovery. Default False (manual mode).
     """
 
     check_interval_min: int
@@ -26,6 +27,7 @@ class HealthConfig:
     curl_timeout: int
     targets: list[str]
     user_agents: list[str]
+    enabled: bool = False
 
     @classmethod
     def _from_yaml(cls) -> HealthConfig:
@@ -36,6 +38,7 @@ class HealthConfig:
             data = yaml.safe_load(f)
         h = data["health"]
         return cls(
+            enabled=bool(h.get("enabled", False)),
             check_interval_min=h["check_interval_min"],
             check_interval_max=h["check_interval_max"],
             fail_threshold=h["fail_threshold"],
