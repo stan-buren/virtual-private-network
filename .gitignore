@@ -57,3 +57,6 @@ config/*.bak*
 !config/*.json
 config/subscription.yaml
 !src/vpn/config
+
+# Local config/profile snapshots (backups before vpn config update)
+snapshots/
