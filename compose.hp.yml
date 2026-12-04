@@ -11,6 +11,7 @@ services:
       - /dev/net/tun:/dev/net/tun
     volumes:
       - /opt/vpn/cache:/app/cache
+      - ./data/profile.json:/app/data/profile.json
     env_file:
       - .env
     restart: unless-stopped
