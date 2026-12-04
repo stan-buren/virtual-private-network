@@ -6,6 +6,5 @@ vpn_routes:
     - knaben.xyz
     - rutracker.org
     - myanonamouse.net
-  wildcards:
-    - audiobookbay.*
+  wildcards: []
   subnets: []

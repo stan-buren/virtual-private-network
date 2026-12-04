@@ -115,7 +115,7 @@ class DnsResolver:
         except Exception as e:
             logger.debug("getaddrinfo failed for %s: %s", hostname, e)
             if shell:
-                result = shell.run("getent ahosts %s" % hostname, capture=True)
+                result = shell.run("getent ahosts %s" % hostname, capture=True, timeout=3)
                 if result and result.stdout:
                     for line in result.stdout.splitlines():
                         parts = line.split()

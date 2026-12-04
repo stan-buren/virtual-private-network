@@ -61,4 +61,5 @@ class TestVpnRoutesConfig:
     def test_loads_from_yaml(self) -> None:
         cfg = VpnRoutesConfig._from_yaml()
         assert "rutracker.org" in cfg.domains
-        assert "audiobookbay.*" in cfg.wildcards
+        # Dead wildcard (audiobookbay.*) was removed: it cost a 20s DNS timeout per TLD.
+        assert cfg.wildcards == []
