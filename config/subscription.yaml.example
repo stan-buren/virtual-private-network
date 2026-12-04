@@ -1,0 +1,4 @@
+# Provider subscription — refreshed with: vpn config update
+# The karing import URL returns a sing-box profile JSON (the format we consume).
+url: "https://<provider>/import/karing/<token>"
+

@@ -1,0 +1,8 @@
+cache_dir: cache
+ru_subnets: cache/ru-subnets.txt
+bypass_list: config/bypass.yaml
+vpn_routes_list: config/vpn-routes.yaml
+log_dir: logs
+log_file: logs/vpn.log
+profile_keys: data/profile.json
+sing_box_config: /etc/sing-box/config.json  # target-machine absolute path

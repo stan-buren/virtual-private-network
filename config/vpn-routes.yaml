@@ -1,0 +1,11 @@
+vpn_routes:
+  domains:
+    - api.telegram.org
+    - speedtest.net
+    - archive.org
+    - knaben.xyz
+    - rutracker.org
+    - myanonamouse.net
+  wildcards:
+    - audiobookbay.*
+  subnets: []

@@ -1,0 +1,22 @@
+network:
+  tun:
+    address: 198.18.0.1/15
+    mtu: 1360
+  mss_clamp: 1360
+  dns_servers:
+    - 8.8.8.8
+    - 8.8.4.4
+    - 1.1.1.1
+    - 1.0.0.1
+  lan_subnets:
+    - 192.168.0.0/16
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+  bypass_priorities:
+    server_ips: 1
+    dns_start: 3
+    dns_end: 6
+    lan_start: 10
+    lan_end: 12
+    torrent: 20
+    catchall: 30

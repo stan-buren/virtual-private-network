@@ -1,0 +1,19 @@
+health:
+  check_interval_min: 15
+  check_interval_max: 30
+  fail_threshold: 2
+  curl_timeout: 5
+  targets:
+    - https://www.google.com
+    - https://www.microsoft.com
+    - https://www.cloudflare.com
+    - https://www.wikipedia.org
+    - https://github.com
+    - https://www.apple.com
+    - https://www.mozilla.org
+    - https://www.docker.com
+  user_agents:
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0"
+    - "Mozilla/5.0 (iPhone; CPU iPhone OS 17_3_1 like Mac OS X) AppleWebKit/605.1.15"

@@ -1,0 +1,8 @@
+bypass:
+  domains:
+    - api.deepseek.com
+    - timeweb.cloud
+    - stan-buren.ru
+    - a5academy.ru
+    - collegepss.ru
+  subnets: []

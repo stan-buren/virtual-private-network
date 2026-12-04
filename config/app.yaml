@@ -1,0 +1,11 @@
+app:
+  tag: hiddify-vpn
+  table_id: "100"
+  chain_name: VPN_ASUS_OUTPUT
+  provider: akonit
+  sing_box_service: sing-box
+  unbound_service: unbound
+  # Server the config is pinned to. Leave empty to use the persisted choice
+  # written by `vpn server change <name>` (cache/active_server).
+  # The daemon never switches servers on its own.
+  active_server: ""

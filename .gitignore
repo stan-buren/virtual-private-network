@@ -49,5 +49,11 @@ vless_updater 2 var.py
 Thumbs.db
 
 # --- Sensitive ---
-config/
+.env
+config/*.bak*
+# Track config baked into the image; the tokenised subscription URL stays local
+!config/
+!config/*.yaml
+!config/*.json
+config/subscription.yaml
 !src/vpn/config

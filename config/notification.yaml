@@ -1,0 +1,13 @@
+notification:
+  retries: 3
+  retry_delay: 5
+  timeout: 8
+  events:
+    daemon_started: "🟢 VPN daemon started. Server: {server}, Gateway: {gateway}"
+    server_changed: "🔄 Switched {old} → {new} ({country})"
+    health_degraded: "⚠️ Health check failed {streak}/3. Last target: {target}"
+    recovery_started: "🔧 Restarting sing-box + tun2socks (attempt #{count})"
+    recovery_ok: "✅ Recovery successful. Uptime: {uptime}s"
+    recovery_failed: "💀 FAILED after {count} attempts.\nLast error: {error}\nContainer restarting..."
+    tunnel_died: "🔥 tun2socks process died. Restarting..."
+    shutdown: "🛑 Graceful shutdown."

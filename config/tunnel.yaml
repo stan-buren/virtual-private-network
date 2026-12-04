@@ -1,0 +1,9 @@
+tunnel:
+  socks5:
+    host: 127.0.0.1
+    port: 3066
+  mac_proxy:
+    enabled: false
+    ip: 192.168.0.68
+    user: stasnislavburundukov
+    port: 10080
