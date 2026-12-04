@@ -31,6 +31,9 @@ class DegradedState(VpnState):
                 __import__("vpn.core.state_machine.states.healthy", fromlist=["HealthyState"]).HealthyState
             )
         elif event.type == EventType.HEALTH_FAIL:
+            if not self.ctx.health_enabled:
+                logger.warning("Health check failed; auto-recovery disabled")
+                return
             self.ctx.fail_streak += 1
             logger.warning(
                 "Health check failed (%d consecutive)", self.ctx.fail_streak
@@ -45,6 +48,11 @@ class DegradedState(VpnState):
                 __import__("vpn.core.state_machine.states.failed", fromlist=["FailedState"]).FailedState
             )
         elif event.type == EventType.TUNNEL_DIED:
+            if not self.ctx.health_enabled:
+                logger.error(
+                    "tun2socks died; auto-recovery disabled - run 'vpn restart' manually"
+                )
+                return
             logger.error("tun2socks died in DEGRADED state")
             await self.transition_to(
                 __import__("vpn.core.state_machine.states.restarting", fromlist=["RestartingState"]).RestartingState

@@ -97,13 +97,19 @@ async def _main() -> None:
     server_switcher = ServerSwitcher(
         provider, fs, shell, paths.get("sing_box_config", "/etc/sing-box/config.json")
     )
-    health_checker = HealthChecker(
-        shell,
-        targets=health_cfg.targets,
-        user_agents=health_cfg.user_agents,
-        interval_range=(health_cfg.check_interval_min, health_cfg.check_interval_max),
-        curl_timeout=health_cfg.curl_timeout,
-    )
+    if health_cfg.enabled:
+        health_checker = HealthChecker(
+            shell,
+            targets=health_cfg.targets,
+            user_agents=health_cfg.user_agents,
+            interval_range=(health_cfg.check_interval_min, health_cfg.check_interval_max),
+            curl_timeout=health_cfg.curl_timeout,
+        )
+    else:
+        health_checker = None
+        logging.getLogger("vpn").info(
+            "Health checks disabled (manual recovery mode): no probes, no auto-restart"
+        )
     telegram = TelegramNotifier()
     ru_updater = RuSubnetUpdater(
         fs, str(PROJECT_ROOT / paths.get("ru_subnets", "cache/ru-subnets.txt"))
@@ -150,6 +156,7 @@ async def _main() -> None:
         notifier=telegram,
     )
     ctx = machine.context
+    ctx.health_enabled = health_cfg.enabled
     events = machine._event_queue
     machine._orchestrator = orchestrator
 

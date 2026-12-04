@@ -50,12 +50,28 @@ class BootstrappingState(VpnState):
             await self.transition_to(
                 __import__("vpn.core.state_machine.states.failed", fromlist=["FailedState"]).FailedState
             )
+        elif event.type == EventType.RESTART_REQUESTED:
+            logger.info("Manual restart requested during bootstrap")
+            await self.transition_to(
+                __import__("vpn.core.state_machine.states.restarting", fromlist=["RestartingState"]).RestartingState
+            )
         elif event.type == EventType.SINGBOX_DIED:
+            if not self.ctx.health_enabled:
+                logger.error(
+                    "sing-box died during bootstrap; auto-recovery disabled - run 'vpn restart' manually"
+                )
+                return
             logger.error("sing-box died during bootstrap — transitioning to RESTARTING")
             await self.transition_to(
                 __import__("vpn.core.state_machine.states.restarting", fromlist=["RestartingState"]).RestartingState
             )
         elif event.type == EventType.TIMEOUT:
+            if not self.ctx.health_enabled:
+                logger.error(
+                    "Bootstrap timed out after %ds; auto-recovery disabled - run 'vpn restart' manually",
+                    BOOTSTRAP_TIMEOUT,
+                )
+                return
             self.ctx.last_error = "Bootstrap timed out after %ds" % BOOTSTRAP_TIMEOUT
             logger.error(self.ctx.last_error)
             await self.transition_to(

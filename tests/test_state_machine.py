@@ -641,3 +641,64 @@ class TestIpcDispatch:
 
         result = await machine._dispatch("server.current", {})
         assert result == {"server": "test"}
+
+
+# ---------------------------------------------------------------------------
+# Manual mode (health checks disabled)
+# ---------------------------------------------------------------------------
+
+
+class TestManualMode:
+    """With health_enabled=False the daemon never starts recovery on its own."""
+
+    @pytest.mark.asyncio
+    async def test_health_fail_stays_healthy(self) -> None:
+        machine = VpnStateMachine(HealthyState)
+        await machine.transition_to(HealthyState)
+        machine.context.health_enabled = False
+        await _handle_event(machine, VpnEvent(type=EventType.HEALTH_FAIL))
+        assert isinstance(machine.current_state, HealthyState)
+        assert machine.context.fail_streak == 1
+
+    @pytest.mark.asyncio
+    async def test_tunnel_died_stays_healthy(self) -> None:
+        machine = VpnStateMachine(HealthyState)
+        await machine.transition_to(HealthyState)
+        machine.context.health_enabled = False
+        await _handle_event(machine, VpnEvent(type=EventType.TUNNEL_DIED))
+        assert isinstance(machine.current_state, HealthyState)
+
+    @pytest.mark.asyncio
+    async def test_degraded_stays_on_health_fail(self) -> None:
+        machine = VpnStateMachine(DegradedState)
+        await machine.transition_to(DegradedState)
+        machine.context.health_enabled = False
+        await _handle_event(machine, VpnEvent(type=EventType.HEALTH_FAIL))
+        assert isinstance(machine.current_state, DegradedState)
+        assert machine.context.fail_streak == 0
+
+    @pytest.mark.asyncio
+    async def test_bootstrap_singbox_died_stays(self) -> None:
+        machine = VpnStateMachine(BootstrappingState)
+        _mock_orchestrator(machine)
+        await machine.transition_to(BootstrappingState)
+        machine.context.health_enabled = False
+        await _handle_event(machine, VpnEvent(type=EventType.SINGBOX_DIED))
+        assert isinstance(machine.current_state, BootstrappingState)
+
+    @pytest.mark.asyncio
+    async def test_bootstrap_timeout_stays(self) -> None:
+        machine = VpnStateMachine(BootstrappingState)
+        _mock_orchestrator(machine)
+        await machine.transition_to(BootstrappingState)
+        machine.context.health_enabled = False
+        await _handle_event(machine, VpnEvent(type=EventType.TIMEOUT))
+        assert isinstance(machine.current_state, BootstrappingState)
+
+    @pytest.mark.asyncio
+    async def test_bootstrap_manual_restart(self) -> None:
+        machine = VpnStateMachine(BootstrappingState)
+        _mock_orchestrator(machine)
+        await machine.transition_to(BootstrappingState)
+        await _handle_event(machine, VpnEvent(type=EventType.RESTART_REQUESTED))
+        assert isinstance(machine.current_state, RestartingState)

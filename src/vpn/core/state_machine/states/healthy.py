@@ -39,6 +39,12 @@ class HealthyState(VpnState):
     async def handle(self, event: VpnEvent) -> None:
         if event.type == EventType.HEALTH_FAIL:
             self.ctx.fail_streak += 1
+            if not self.ctx.health_enabled:
+                logger.warning(
+                    "Health check failed (%d consecutive); auto-recovery disabled",
+                    self.ctx.fail_streak,
+                )
+                return
             logger.warning(
                 "Health check failed (%d consecutive)", self.ctx.fail_streak
             )
@@ -61,6 +67,11 @@ class HealthyState(VpnState):
                 __import__("vpn.core.state_machine.states.restarting", fromlist=["RestartingState"]).RestartingState
             )
         elif event.type == EventType.TUNNEL_DIED:
+            if not self.ctx.health_enabled:
+                logger.error(
+                    "tun2socks died; auto-recovery disabled - run 'vpn restart' manually"
+                )
+                return
             logger.error("tun2socks died unexpectedly in HEALTHY state")
             await self.transition_to(
                 __import__("vpn.core.state_machine.states.restarting", fromlist=["RestartingState"]).RestartingState
