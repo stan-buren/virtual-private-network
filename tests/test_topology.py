@@ -43,3 +43,36 @@ class TestDnsResolver:
         resolver = DnsResolver()
         result = resolver.available()
         assert isinstance(result, bool)
+
+
+class TestServerIpResolver:
+    def test_resolve_all_parallel(self) -> None:
+        """Server domains are resolved concurrently; literal IPs are kept as-is."""
+        from unittest.mock import MagicMock
+
+        fs = MagicMock()
+        fs.exists.return_value = True
+        fs.read_json.return_value = {
+            "outbounds": [
+                {"server": "a.example"},
+                {"server": "b.example"},
+                {"server": "1.2.3.4"},
+            ]
+        }
+        dns = MagicMock()
+        dns.resolve_ipv4.side_effect = lambda host, shell=None: {
+            "a.example": ["9.9.9.9"],
+            "b.example": ["8.8.8.8"],
+        }.get(host, [])
+
+        resolver = ServerIpResolver(fs, dns)
+        ips = resolver.resolve_all("/profile.json", MagicMock())
+        assert ips == {"1.2.3.4", "9.9.9.9", "8.8.8.8"}
+
+    def test_resolve_all_missing_profile(self) -> None:
+        from unittest.mock import MagicMock
+
+        fs = MagicMock()
+        fs.exists.return_value = False
+        resolver = ServerIpResolver(fs, MagicMock())
+        assert resolver.resolve_all("/nope.json", MagicMock()) == set()

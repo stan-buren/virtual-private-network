@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import socket
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 
 from vpn.core.ports import FilesystemPort, ShellPort
@@ -13,6 +14,8 @@ from vpn.logger.exceptions import VpnConnectionError
 logger = logging.getLogger("vpn")
 
 DOMAIN_REGEX = re.compile(r"^[a-zA-Z0-9.-]+$")
+_DNS_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="dns")
+DNS_TIMEOUT = 3
 IPV4_REGEX = re.compile(r"^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$")
 
 
@@ -107,7 +110,10 @@ class DnsResolver:
 
         ips: set[str] = set()
         try:
-            addr_info = socket.getaddrinfo(hostname, None, socket.AF_INET)
+            future = _DNS_EXECUTOR.submit(
+                socket.getaddrinfo, hostname, None, socket.AF_INET
+            )
+            addr_info = future.result(timeout=DNS_TIMEOUT)
             for info in addr_info:
                 ip = info[4][0]
                 if ip:
@@ -153,6 +159,7 @@ class ServerIpResolver:
             outbounds = data.get("outbounds", [])
             logger.debug("Scanning %d outbounds for server IPs", len(outbounds))
 
+            hostnames: list[str] = []
             for outbound in outbounds:
                 server = outbound.get("server", "")
                 if not server or server.startswith("127.") or server.startswith("::") or server == "localhost":
@@ -163,10 +170,26 @@ class ServerIpResolver:
                     server_ips.add(server)
                     logger.info("Found server IP: %s", server)
                 except socket.error:
-                    resolved = self._dns.resolve_ipv4(server, shell)
-                    for ip in resolved:
-                        server_ips.add(ip)
-                        logger.info("Resolved server %s to IP: %s", server, ip)
+                    if server not in hostnames:
+                        hostnames.append(server)
+
+            # Resolve in parallel: a dead server domain must not serialise the
+            # whole bootstrap (one 15-20s getaddrinfo hang used to dominate).
+            if hostnames:
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    futures = {
+                        pool.submit(self._dns.resolve_ipv4, host, shell): host
+                        for host in hostnames
+                    }
+                    for future in as_completed(futures, timeout=DNS_TIMEOUT + 2):
+                        host = futures[future]
+                        try:
+                            resolved = future.result()
+                        except Exception:
+                            resolved = []
+                        for ip in resolved:
+                            server_ips.add(ip)
+                            logger.info("Resolved server %s to IP: %s", host, ip)
         except Exception:
             logger.exception("Failed to scan profile for server IPs")
         return server_ips
